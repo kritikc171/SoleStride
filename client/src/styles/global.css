@@ -33,8 +33,8 @@ button { cursor: pointer; }
 .section-heading { display:flex; align-items:end; justify-content:space-between; margin-bottom:28px; }
 .section-heading h2 { font-size:var(--text-h2); margin:0; }
 .product-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:28px 16px; }
-.product-image { aspect-ratio:1; display:block; width:100%; object-fit:contain; background:var(--color-surface); transition:transform .35s; }
-.product-art { overflow:hidden; background:var(--color-surface); }
+.product-image { display:block; width:100%; height:100%; object-fit:cover; background:var(--color-surface); transition:transform .35s; }
+.product-art { display:block; aspect-ratio:1; overflow:hidden; background:var(--color-surface); }
 .product-art:hover img { transform:scale(1.03); }
 .product-info { padding-top:14px; }
 .product-info h3 { margin:0 0 6px; font-size:16px; font-weight:600; }
