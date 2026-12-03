@@ -1,0 +1,3119 @@
+{
+  "info": {
+    "_postman_id": "795cb866-fa7d-4623-8d74-c5511e43bcde",
+    "name": "SoleStride – Complete API Testing Collection",
+    "description": "Complete Postman v2.1 API testing collection for SoleStride MERN e-commerce backend.\n\n- **Group 1 (Production-Safe Tests)**: Read-only & negative checks safe to run against `https://solestride-zylm.onrender.com`.\n- **Group 2 (Mutating Tests)**: Manual execution only (guarded by `allowMutatingTests === \"true\"`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Group 1 - Production-Safe Tests (Read-Only)",
+      "description": "Safe to run against the deployed Render backend (https://solestride-zylm.onrender.com). Contains only read-only GET requests and negative/validation requests that do not write to MongoDB.",
+      "item": [
+        {
+          "name": "A. Health Check",
+          "description": "Verify backend availability, /api/health payload, and 404 fallback behavior.",
+          "item": [
+            {
+              "name": "Check API Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/health",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "description": "Calls GET /api/health to confirm the Express server is live and responding with the expected envelope."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Response is valid JSON with expected health structure\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"object\");",
+                      "  pm.expect(json.data.status).to.eql(\"ok\");",
+                      "  pm.expect(json.message).to.eql(\"SoleStride API is running\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Check Unknown Route (404 Handling)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/nonexistent-route-check",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "nonexistent-route-check"
+                  ]
+                },
+                "description": "Verifies the catch-all 404 middleware in server.js returns JSON with success: false."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 404\", function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test(\"404 response has expected error structure\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.include(\"Route not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "B. Authentication (Read-Only & Negative)",
+          "description": "Read-only and negative authentication checks. Note: Valid login writes an ActivityLog (USER_LOGIN) record, so valid Login and Register requests are placed in Group 2. No logout endpoint exists in authRoutes.js.",
+          "item": [
+            {
+              "name": "Login - Invalid Credentials",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/login",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Verifies invalid credentials return 401 without creating any database or activity log record.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"nonexistent.test@example.com\",\n  \"password\": \"WrongPassword123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Error message matches authController\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Email or password is incorrect\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - Missing Email and Password",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/login",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Verifies empty login payload returns 401 without writing to the database.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Error payload confirms rejected login\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Email or password is incorrect\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Current Authenticated User",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/me",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Requires customerToken to be set in the environment. Returns the authenticated user profile and saves testUserId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Returns current user structure without password\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Current user\");",
+                      "  pm.expect(json.data).to.be.an(\"object\");",
+                      "  pm.expect(json.data).to.have.all.keys(\"id\", \"name\", \"email\", \"role\");",
+                      "  pm.expect(json.data.password).to.be.undefined;",
+                      "  pm.environment.set(\"testUserId\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Current User - Missing Token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/me",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Verifies protect middleware rejects requests without an Authorization Bearer header."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Authentication required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Authentication required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Current User - Invalid Token",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer invalid.jwt.token",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/me",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Verifies protect middleware rejects malformed or invalid JWT tokens."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Invalid or expired token error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Invalid or expired token\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "C. Products (Read-Only)",
+          "description": "Read-only product catalog queries: list, single product, featured filter, category filter, search, price sorting, and invalid ID checks.",
+          "item": [
+            {
+              "name": "Get All Products",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Lists all products and saves the first product ID, size, and color into environment variables for downstream read-only and manual tests."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Returns valid product list structure\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Products loaded\");",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  if (json.data.length > 0) {",
+                      "    const p = json.data[0];",
+                      "    pm.expect(p).to.include.all.keys(\"_id\", \"name\", \"category\", \"price\", \"description\", \"sizes\", \"colors\", \"stock\", \"image\", \"isFeatured\");",
+                      "    pm.environment.set(\"testProductId\", p._id);",
+                      "    if (Array.isArray(p.sizes) && p.sizes.length > 0) pm.environment.set(\"testProductSize\", p.sizes[0]);",
+                      "    if (Array.isArray(p.colors) && p.colors.length > 0) pm.environment.set(\"testProductColor\", p.colors[0]);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Single Product by ID",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products/{{testProductId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "{{testProductId}}"
+                  ]
+                },
+                "description": "Fetches a single product using {{testProductId}} saved from Get All Products."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Product matches requested ID and schema\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Product loaded\");",
+                      "  pm.expect(json.data._id).to.eql(pm.environment.get(\"testProductId\"));",
+                      "  pm.expect(json.data.price).to.be.a(\"number\").and.at.least(0);",
+                      "  pm.expect(json.data.sizes).to.be.an(\"array\");",
+                      "  pm.expect(json.data.colors).to.be.an(\"array\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Featured Products",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products?featured=true",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "featured",
+                      "value": "true"
+                    }
+                  ]
+                },
+                "description": "Fetches featured products via ?featured=true (no separate /products/featured route exists)."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"All returned products have isFeatured === true\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  json.data.forEach((p) => pm.expect(p.isFeatured).to.eql(true));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Filter Products by Category (Running)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products?category=Running",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "Running"
+                    }
+                  ]
+                },
+                "description": "Filters products by category. Valid categories in Product.js: Men, Women, Kids, Running, Lifestyle (or All)."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"All returned products belong to Running category\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  json.data.forEach((p) => pm.expect(p.category).to.eql(\"Running\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Search Products",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products?search=Air",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Air"
+                    }
+                  ]
+                },
+                "description": "Searches product names using case-insensitive regex via ?search=Air."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Returned product names match search query\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  json.data.forEach((p) => pm.expect(p.name.toLowerCase()).to.include(\"air\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Sort Products by Price Ascending",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products?sort=price-asc",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "price-asc"
+                    }
+                  ]
+                },
+                "description": "Sorts products by price ascending via ?sort=price-asc."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Products are sorted by price ascending\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  for (let i = 1; i < json.data.length; i++) {",
+                      "    pm.expect(json.data[i].price).to.be.at.least(json.data[i - 1].price);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Sort Products by Price Descending",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products?sort=price-desc",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "sort",
+                      "value": "price-desc"
+                    }
+                  ]
+                },
+                "description": "Sorts products by price descending via ?sort=price-desc."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Products are sorted by price descending\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  for (let i = 1; i < json.data.length; i++) {",
+                      "    pm.expect(json.data[i].price).to.be.at.most(json.data[i - 1].price);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Product - Non-Existent Product ID (404)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products/000000000000000000000000",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "Valid 24-hex ObjectId that does not exist in MongoDB; expects 404 Product not found."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 404\", function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test(\"Returns Product not found error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Product not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Product - Malformed ObjectId",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/products/invalid-product-id",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "invalid-product-id"
+                  ]
+                },
+                "description": "Malformed ObjectId triggers Mongoose CastError. Because errorMiddleware.js does not catch CastError, the backend currently returns 500 instead of 400."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code indicates error (500 from unhandled CastError or 400)\", function () {",
+                      "  pm.expect(pm.response.code).to.be.oneOf([400, 404, 500]);",
+                      "});",
+                      "pm.test(\"Error response has success: false\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "D. Cart (Read-Only)",
+          "description": "Read-only cart endpoints. Requires customerToken.",
+          "item": [
+            {
+              "name": "Get Customer Cart",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Fetches the authenticated user cart (returns { items: [] } if no cart document exists yet)."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Cart response matches cartController structure\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Cart loaded\");",
+                      "  pm.expect(json.data).to.be.an(\"object\");",
+                      "  pm.expect(json.data.items).to.be.an(\"array\");",
+                      "  if (json.data.items.length > 0) {",
+                      "    const item = json.data.items[0];",
+                      "    pm.expect(item).to.include.all.keys(\"_id\", \"product\", \"size\", \"color\", \"quantity\");",
+                      "    pm.environment.set(\"testCartItemId\", item._id);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Cart - Missing Token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Confirms /api/cart routes are protected by authMiddleware.protect."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Authentication required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Authentication required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "E. Orders (Read-Only)",
+          "description": "Read-only customer order history checks. Note: No GET /api/orders/:id single-order endpoint exists in orderRoutes.js.",
+          "item": [
+            {
+              "name": "Get Customer Orders",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/my",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "my"
+                  ]
+                },
+                "description": "Fetches orders belonging to the authenticated customer and saves testOrderId if at least one order exists."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Returns customer orders array with valid schema\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Orders loaded\");",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  if (json.data.length > 0) {",
+                      "    const order = json.data[0];",
+                      "    pm.expect(order).to.include.all.keys(\"_id\", \"user\", \"items\", \"shippingAddress\", \"totalAmount\", \"status\");",
+                      "    pm.environment.set(\"testOrderId\", order._id);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Customer Orders - Missing Token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/my",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "my"
+                  ]
+                },
+                "description": "Confirms /api/orders/my rejects unauthenticated requests."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Authentication required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Authentication required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "F. Admin (Read-Only & Authorization)",
+          "description": "Read-only admin dashboard endpoints plus RBAC authorization checks (403 for normal customers, 401 for missing/invalid tokens).",
+          "item": [
+            {
+              "name": "Get Admin Dashboard Stats",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/stats",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "stats"
+                  ]
+                },
+                "description": "Returns document counts for products, orders, users, and activities."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Dashboard stats structure is valid\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Dashboard stats loaded\");",
+                      "  pm.expect(json.data).to.have.all.keys(\"products\", \"orders\", \"users\", \"activities\");",
+                      "  pm.expect(json.data.products).to.be.a(\"number\");",
+                      "  pm.expect(json.data.orders).to.be.a(\"number\");",
+                      "  pm.expect(json.data.users).to.be.a(\"number\");",
+                      "  pm.expect(json.data.activities).to.be.a(\"number\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Admin Users List",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/users",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users"
+                  ]
+                },
+                "description": "Returns registered users (excluding passwords)."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Users list omits passwords and matches schema\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Users loaded\");",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  if (json.data.length > 0) {",
+                      "    const u = json.data[0];",
+                      "    pm.expect(u).to.include.all.keys(\"_id\", \"name\", \"email\", \"role\", \"createdAt\");",
+                      "    pm.expect(u.password).to.be.undefined;",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Admin Activity Logs",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/activities?page=1",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "activities"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "Returns paginated admin/user activity logs (limit 30 per page). Supports optional action, search, and page query params."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Activities pagination structure is valid\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Activities loaded\");",
+                      "  pm.expect(json.data).to.have.all.keys(\"items\", \"page\", \"pages\", \"total\");",
+                      "  pm.expect(json.data.items).to.be.an(\"array\");",
+                      "  pm.expect(json.data.page).to.eql(1);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get All Orders (Admin)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders"
+                  ]
+                },
+                "description": "Fetches all customer orders with populated user name and email. Saves testOrderId if orders exist."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Admin orders list structure is valid\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Orders loaded\");",
+                      "  pm.expect(json.data).to.be.an(\"array\");",
+                      "  if (json.data.length > 0) {",
+                      "    pm.expect(json.data[0]).to.include.all.keys(\"_id\", \"items\", \"shippingAddress\", \"totalAmount\", \"status\");",
+                      "    pm.environment.set(\"testOrderId\", json.data[0]._id);",
+                      "  }",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin Stats - Customer Token Rejected (403)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/stats",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "stats"
+                  ]
+                },
+                "description": "Verifies requireAdmin rejects a valid normal customer token with 403."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 403\", function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test(\"Returns Admin access required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Admin access required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin All Orders - Customer Token Rejected (403)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders"
+                  ]
+                },
+                "description": "Verifies GET /api/orders rejects normal customer accounts with 403."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 403\", function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test(\"Returns Admin access required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Admin access required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin Stats - Missing Token Rejected (401)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/stats",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "stats"
+                  ]
+                },
+                "description": "Verifies missing Authorization header returns 401 on admin routes."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Authentication required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Authentication required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin Stats - Invalid Token Rejected (401)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer invalid.jwt.token",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/admin/stats",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "stats"
+                  ]
+                },
+                "description": "Verifies malformed/invalid JWT token returns 401 on admin routes."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test(\"Returns Invalid or expired token error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Invalid or expired token\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Group 2 - Mutating Tests (Manual Execution Only)",
+      "description": "WARNING: Requests in this group write to MongoDB or disk (creating users, logging activities, modifying carts, placing orders, or creating/updating/deleting products). Protected by a pre-request safety guard requiring allowMutatingTests === \"true\". Run manually against local/staging or dedicated test accounts only.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Safety Guard: Prevents accidental execution of database-mutating tests against production.",
+              "if (pm.environment.get(\"allowMutatingTests\") !== \"true\") {",
+              "  throw new Error(\"SAFETY GUARD: Mutating tests are disabled by default. Set environment variable 'allowMutatingTests' to 'true' (preferably with a local or staging baseUrl) before running manually.\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "B. Authentication (Mutating & Token Setup)",
+          "description": "Creates a dedicated test user or signs in (which writes an ActivityLog entry).",
+          "item": [
+            {
+              "name": "[MANUAL] Register New Test User",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/register",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Writes a new User document (role: \"user\") and ActivityLog (USER_REGISTERED). Saves customerToken and testUserId.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Test User\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test(\"User registered and token returned\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Account created\");",
+                      "  pm.expect(json.data.token).to.be.a(\"string\").and.not.be.empty;",
+                      "  pm.expect(json.data.user).to.have.all.keys(\"id\", \"name\", \"email\", \"role\");",
+                      "  pm.expect(json.data.user.role).to.eql(\"user\");",
+                      "  pm.environment.set(\"customerToken\", json.data.token);",
+                      "  pm.environment.set(\"testUserId\", json.data.user.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Register - Missing Required Fields",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/register",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Verifies 400 validation error when name, email, or password is missing.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns required fields validation error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Name, email, and password are required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Register - Short Password (< 8 chars)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/register",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Verifies 400 error when password is shorter than 8 characters.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Short Pass\",\n  \"email\": \"shortpass@example.com\",\n  \"password\": \"12345\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns password length validation error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Password must be at least 8 characters\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Register - Duplicate Email (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/register",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Verifies 409 Conflict when registering an email that already exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Duplicate Test\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 409\", function () {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test(\"Returns duplicate email error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"An account with this email already exists\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Login Customer (Saves customerToken)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/login",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Logs in using testEmail/testPassword, writes a USER_LOGIN ActivityLog entry, and saves customerToken and testUserId.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Response time is under 3000ms\", function () {",
+                      "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+                      "});",
+                      "pm.test(\"Customer login succeeds and saves token\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Signed in\");",
+                      "  pm.expect(json.data.token).to.be.a(\"string\").and.not.be.empty;",
+                      "  pm.expect(json.data.user).to.have.all.keys(\"id\", \"name\", \"email\", \"role\");",
+                      "  pm.environment.set(\"customerToken\", json.data.token);",
+                      "  pm.environment.set(\"testUserId\", json.data.user.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Login Admin (Saves adminToken)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/auth/login",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Logs in using adminEmail/adminPassword, writes a USER_LOGIN ActivityLog entry, and saves adminToken.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Admin login succeeds and saves adminToken\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Signed in\");",
+                      "  pm.expect(json.data.user.role).to.eql(\"admin\");",
+                      "  pm.expect(json.data.token).to.be.a(\"string\").and.not.be.empty;",
+                      "  pm.environment.set(\"adminToken\", json.data.token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "D. Cart (Mutating)",
+          "description": "Cart write operations. Writes to Cart and ActivityLog collections for the authenticated test user. Cleanup: run [MANUAL] Remove Product from Cart (no clear-cart endpoint exists).",
+          "item": [
+            {
+              "name": "[MANUAL] Add Product to Cart",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Adds a product to the test user cart and saves testCartItemId for update/remove requests.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{testProductId}}\",\n  \"size\": \"{{testProductSize}}\",\n  \"color\": \"{{testProductColor}}\",\n  \"quantity\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Cart updated with added item\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Added to bag\");",
+                      "  pm.expect(json.data.items).to.be.an(\"array\").and.not.be.empty;",
+                      "  const lastItem = json.data.items[json.data.items.length - 1];",
+                      "  pm.expect(lastItem).to.include.all.keys(\"_id\", \"product\", \"size\", \"color\", \"quantity\");",
+                      "  pm.environment.set(\"testCartItemId\", lastItem._id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Add to Cart - Non-Existent Product ID (404)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Tests 404 Product not found when adding a non-existent product ID.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"000000000000000000000000\",\n  \"size\": \"EU 40\",\n  \"color\": \"Black\",\n  \"quantity\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 404\", function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test(\"Returns Product not found error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Product not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Add to Cart - Invalid Quantity (0)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Tests 400 validation error for invalid quantity (0).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{testProductId}}\",\n  \"size\": \"{{testProductSize}}\",\n  \"color\": \"{{testProductColor}}\",\n  \"quantity\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns size/color/quantity validation error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Select a valid size, color, and quantity\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Add to Cart - Insufficient Stock",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart"
+                  ]
+                },
+                "description": "Tests 400 Not enough stock available when requested quantity exceeds product stock.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{testProductId}}\",\n  \"size\": \"{{testProductSize}}\",\n  \"color\": \"{{testProductColor}}\",\n  \"quantity\": 999999\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns Not enough stock available error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Not enough stock available\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Cart Item Quantity",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart/{{testCartItemId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart",
+                    "{{testCartItemId}}"
+                  ]
+                },
+                "description": "Updates quantity of {{testCartItemId}} in the test user cart.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"quantity\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Bag item quantity updated\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Bag updated\");",
+                      "  const updated = json.data.items.find((i) => i._id === pm.environment.get(\"testCartItemId\"));",
+                      "  pm.expect(updated).to.be.an(\"object\");",
+                      "  pm.expect(updated.quantity).to.eql(2);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Cart Item - Invalid Quantity (-1)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart/{{testCartItemId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart",
+                    "{{testCartItemId}}"
+                  ]
+                },
+                "description": "Tests 400 error when updating cart quantity to a non-positive number.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"quantity\": -1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns positive whole number validation error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Quantity must be a positive whole number\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Remove Product from Cart",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/cart/{{testCartItemId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "cart",
+                    "{{testCartItemId}}"
+                  ]
+                },
+                "description": "Removes {{testCartItemId}} from the test user cart."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Item removed from bag\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Item removed\");",
+                      "  const removedId = pm.environment.get(\"testCartItemId\");",
+                      "  const stillExists = json.data.items.some((i) => i._id === removedId);",
+                      "  pm.expect(stillExists).to.eql(false);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "E. Orders and Checkout (Mutating)",
+          "description": "WARNING: Placing an order creates an Order document, decrements Product.stock, clears Cart.items, and logs ORDER_PLACED. Note: No paymentMethod/COD field exists in orderController.js.",
+          "item": [
+            {
+              "name": "[MANUAL] Place Order - Missing Shipping Details",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders"
+                  ]
+                },
+                "description": "Tests 400 validation error when shipping fields are missing or blank.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"\",\n  \"address\": \"\",\n  \"city\": \"\",\n  \"phone\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns shipping details validation error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Complete all shipping details\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Place Order (Decrements Stock & Clears Cart)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders"
+                  ]
+                },
+                "description": "Prerequisite: Test user cart must contain at least 1 in-stock item. Creates an order, decrements product stock, empties cart, and saves testOrderId.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Test Shopper\",\n  \"address\": \"123 Test Avenue\",\n  \"city\": \"Kathmandu\",\n  \"phone\": \"9800000000\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test(\"Order created with expected structure\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Order placed\");",
+                      "  pm.expect(json.data).to.include.all.keys(\"_id\", \"user\", \"items\", \"shippingAddress\", \"totalAmount\", \"status\");",
+                      "  pm.expect(json.data.status).to.eql(\"Pending\");",
+                      "  pm.expect(json.data.items).to.be.an(\"array\").and.not.be.empty;",
+                      "  pm.environment.set(\"testOrderId\", json.data._id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Place Order - Empty Cart (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders"
+                  ]
+                },
+                "description": "Run when test user cart is empty to verify 400 Your bag is empty response.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Test Shopper\",\n  \"address\": \"123 Test Avenue\",\n  \"city\": \"Kathmandu\",\n  \"phone\": \"9800000000\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns empty bag error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Your bag is empty\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "F. Admin Product & Order Management (Mutating)",
+          "description": "Admin write operations for products and orders. Always clean up test products using [MANUAL] Delete Product.",
+          "item": [
+            {
+              "name": "[MANUAL] Create Product (Admin)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Creates a test product with an uploaded image and saves createdProductId so real catalog products are untouched.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Select a valid JPEG, PNG, WebP, or SVG file (<= 5MB)"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Postman Test Runner",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Running",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "12900",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Temporary product created during manual API testing.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40, EU 41, EU 42",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black, White",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "10",
+                      "type": "text"
+                    },
+                    {
+                      "key": "isFeatured",
+                      "value": "false",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test(\"Product created with expected structure and image path\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Product created\");",
+                      "  pm.expect(json.data).to.include.all.keys(\"_id\", \"name\", \"category\", \"price\", \"description\", \"sizes\", \"colors\", \"stock\", \"image\", \"isFeatured\");",
+                      "  pm.expect(json.data.image).to.match(/^\\/uploads\\/.+/);",
+                      "  pm.environment.set(\"createdProductId\", json.data._id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Product (Admin)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products/{{createdProductId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "{{createdProductId}}"
+                  ]
+                },
+                "description": "Updates {{createdProductId}}. All product fields are sent because productFields() overwrites omitted fields.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Postman Test Runner Updated",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Running",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "13500",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Updated temporary product for manual API testing.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40, EU 41, EU 42",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black, Grey",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "12",
+                      "type": "text"
+                    },
+                    {
+                      "key": "isFeatured",
+                      "value": "false",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Product updated with new values\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Product updated\");",
+                      "  pm.expect(json.data._id).to.eql(pm.environment.get(\"createdProductId\"));",
+                      "  pm.expect(json.data.price).to.eql(13500);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Delete Product (Admin Cleanup)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products/{{createdProductId}}",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "{{createdProductId}}"
+                  ]
+                },
+                "description": "Deletes the temporary test product {{createdProductId}} created during manual testing."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Product deleted confirmation matches controller\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Product deleted\");",
+                      "  pm.expect(json.data.id).to.eql(pm.environment.get(\"createdProductId\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Order Status (Admin)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/{{testOrderId}}/status",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "{{testOrderId}}",
+                    "status"
+                  ]
+                },
+                "description": "Updates {{testOrderId}} status. Allowed values: Pending, Processing, Shipped, Delivered, Cancelled.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Processing\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Order status updated\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Order status updated\");",
+                      "  pm.expect(json.data.status).to.eql(\"Processing\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Order Status - Invalid Status (Admin)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/{{testOrderId}}/status",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "{{testOrderId}}",
+                    "status"
+                  ]
+                },
+                "description": "Tests 400 Invalid order status validation.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"InvalidStatusValue\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns Invalid order status error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Invalid order status\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Order Status - Non-Existent Order ID (Admin)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/000000000000000000000000/status",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "000000000000000000000000",
+                    "status"
+                  ]
+                },
+                "description": "Tests 404 Order not found when using a valid non-existent ObjectId.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Processing\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 404\", function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test(\"Returns Order not found error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Order not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Create Product - Customer Token Rejected (403)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Verifies normal customers cannot create products.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Unauthorized Product",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Running",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "10000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Should be blocked by requireAdmin.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 403\", function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test(\"Returns Admin access required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Admin access required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Update Order Status - Customer Token Rejected (403)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{customerToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/orders/{{testOrderId}}/status",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "orders",
+                    "{{testOrderId}}",
+                    "status"
+                  ]
+                },
+                "description": "Verifies normal customers cannot update order statuses.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Shipped\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 403\", function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "pm.test(\"Returns Admin access required error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Admin access required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "G. File Uploads (Admin Product Image Validation)",
+          "description": "SoleStride has no standalone upload endpoint; image uploads are handled by uploadMiddleware.js on POST /api/products and PUT /api/products/:id. Allowed MIME types: image/jpeg, image/png, image/webp, image/svg+xml. Max size: 5MB.",
+          "item": [
+            {
+              "name": "[MANUAL] Upload Product Image - Missing Image",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Sends POST /api/products without an image file; expects 400 without writing to MongoDB.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "No Image Test Shoe",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Lifestyle",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "11000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Missing image test.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40, EU 41",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "5",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns missing image error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"A local product image is required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Upload Product Image - Invalid File Type",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Attach a .txt or .pdf file to the image field before running. Expects 400 from uploadMiddleware.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Attach a non-image file (e.g. .txt or .pdf) before sending"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Invalid File Test Shoe",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Lifestyle",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "11000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Invalid file type test.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "5",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns allowed image types error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.eql(\"Only JPEG, PNG, WebP, or SVG images are allowed\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Upload Product Image - Exceeds 5MB Size Limit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Attach an image > 5MB to test Multer fileSize limit (5 * 1024 * 1024 bytes).",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Attach an image larger than 5MB before sending"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Oversized Image Test Shoe",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Lifestyle",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "11000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Oversized image test.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "5",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 400\", function () {",
+                      "  pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test(\"Returns Multer file size error\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(false);",
+                      "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "[MANUAL] Upload Product Image - Successful Upload",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{apiUrl}}/products",
+                  "host": [
+                    "{{apiUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ]
+                },
+                "description": "Creates a product with a valid image and saves createdProductId. Run [MANUAL] Delete Product afterward to clean up.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "src": [],
+                      "description": "Attach a valid JPEG, PNG, WebP, or SVG image (<= 5MB)"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Image Upload Test Shoe",
+                      "type": "text"
+                    },
+                    {
+                      "key": "category",
+                      "value": "Lifestyle",
+                      "type": "text"
+                    },
+                    {
+                      "key": "price",
+                      "value": "11500",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Valid image upload test. Clean up via Delete Product afterward.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "sizes",
+                      "value": "EU 40, EU 41",
+                      "type": "text"
+                    },
+                    {
+                      "key": "colors",
+                      "value": "Black, White",
+                      "type": "text"
+                    },
+                    {
+                      "key": "stock",
+                      "value": "5",
+                      "type": "text"
+                    },
+                    {
+                      "key": "isFeatured",
+                      "value": "false",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "  pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test(\"Image uploaded and saved under /uploads/\", function () {",
+                      "  const json = pm.response.json();",
+                      "  pm.expect(json.success).to.eql(true);",
+                      "  pm.expect(json.message).to.eql(\"Product created\");",
+                      "  pm.expect(json.data.image).to.match(/^\\/uploads\\/.+/);",
+                      "  pm.environment.set(\"createdProductId\", json.data._id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

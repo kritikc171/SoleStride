@@ -1,0 +1,103 @@
+{
+  "id": "301a9b05-4d9b-4918-b47a-3e0a06e90514",
+  "name": "SoleStride – Environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "https://solestride-zylm.onrender.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "apiUrl",
+      "value": "{{baseUrl}}/api",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "customerToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "testUserId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testProductId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testProductSize",
+      "value": "EU 40",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testProductColor",
+      "value": "Black",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testCartItemId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testOrderId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "createdProductId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testEmail",
+      "value": "test.shopper@example.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testPassword",
+      "value": "REPLACE_WITH_TEST_PASSWORD",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "adminPassword",
+      "value": "REPLACE_WITH_ADMIN_PASSWORD",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "allowMutatingTests",
+      "value": "false",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
